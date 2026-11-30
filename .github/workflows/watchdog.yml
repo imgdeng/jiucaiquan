@@ -42,7 +42,9 @@ jobs:
           board = get(f"https://jiucaiquan.com/data/leaderboard.json?t={today}")
 
           failures = []
-          # 1) lastSuccessAt：距今 ≤2 个交易日（周末+节假日不误报）
+          # 1) lastSuccessAt：距今天 ≥N 个交易日报警。
+          #    N=1：今天还没跑但今天已收盘 → 距今 1 个交易日，宽容（cron 常迟到几小时）；
+          #    N=2：昨天该跑没跑、今天也没跑 → 真故障，报警。
           last_ok = str(status.get("lastSuccessAt", ""))[:10]
           try:
               last_date = date.fromisoformat(last_ok)
@@ -51,8 +53,14 @@ jobs:
               last_date = None
           if last_date:
               limit = today - timedelta(days=2)
-              if last_date < limit and (is_trading(today) or is_trading(today - timedelta(days=1))):
-                  failures.append(f"lastSuccessAt={last_ok} 距今超过 2 个交易日（today={today}）")
+              is_today_trading = is_trading(today)
+              data_is_today = last_date == today
+              stale = last_date < limit
+              if is_today_trading and stale:
+                  failures.append(f"lastSuccessAt={last_ok} 已超过 2 个交易日未更新（today={today}），管道故障")
+              elif is_today_trading and not data_is_today and last_date == today - timedelta(days=1) and datetime.now(CHINA).hour >= 20:
+                  # 收盘 5 小时后仍停在昨天 → 当天管道确实没跑，报警
+                  failures.append(f"lastSuccessAt={last_ok} 停在昨日且已过 20:00（today={today}），今日管道未运行")
 
           # 2) latestDate 与 archive 最新目录一致性
           latest = board.get("latestDate", "")
