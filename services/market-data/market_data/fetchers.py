@@ -1,10 +1,38 @@
 from __future__ import annotations
 
 import csv
+import threading
 from pathlib import Path
 from typing import Any, Iterable
 
 from .schema import QuoteSnapshot, build_quote, now_china_iso
+
+SOURCE_TIMEOUT_SECONDS = 120
+
+
+def run_with_timeout(fn, seconds: int = SOURCE_TIMEOUT_SECONDS):
+    """带硬超时的函数执行：超时抛 TimeoutError。
+
+    背景：东财/新浪 spot 接口偶发从 Actions 出口 IP 挂起（2026-11-30 实证卡满
+    15 分钟步骤超时），requests 无内建超时，必须在外层强制掐断。
+    用 daemon 线程实现，超时后主流程继续（降级下一源/CSV），挂起的线程随进程退出销毁。
+    """
+    holder: dict[str, Any] = {}
+
+    def target() -> None:
+        try:
+            holder["value"] = fn()
+        except BaseException as exc:  # noqa: BLE001 - 原样转交主线程
+            holder["error"] = exc
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    thread.join(seconds)
+    if thread.is_alive():
+        raise TimeoutError(f"source fetch exceeded {seconds}s")
+    if "error" in holder:
+        raise holder["error"]
+    return holder.get("value")
 
 
 def _akshare():
@@ -45,7 +73,7 @@ def fetch_stock_from_akshare() -> list[QuoteSnapshot]:
     errors: list[str] = []
     for source, loader in attempts:
         try:
-            df = loader()
+            df = run_with_timeout(loader)
             snapshot_at = now_china_iso()
             quotes: list[QuoteSnapshot] = []
             for row in df.to_dict("records"):
@@ -61,14 +89,10 @@ def fetch_stock_from_akshare() -> list[QuoteSnapshot]:
 
 
 def fetch_etf_from_akshare() -> list[QuoteSnapshot]:
-    """Fetch ETF snapshots.
-
-    This is the extracted minimal equivalent of backtest/aitrade/monitor.py
-    ETFMonitor.get_etf_real_time_data(), normalized for the static site.
-    """
+    """Fetch ETF snapshots，超时保护见 run_with_timeout。"""
     ak = _akshare()
-    df = ak.fund_etf_category_sina("ETF基金")
     snapshot_at = now_china_iso()
+    df = run_with_timeout(lambda: ak.fund_etf_category_sina("ETF基金"))
     quotes: list[QuoteSnapshot] = []
     for row in df.to_dict("records"):
         quote = build_quote(row, source="akshare.fund_etf_category_sina", snapshot_at=snapshot_at)

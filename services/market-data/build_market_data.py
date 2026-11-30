@@ -70,8 +70,11 @@ def fetch_with_fallback(
     if not quotes:
         return existing_count(output_path), False, "; ".join(errors) or "live fetch failed and no csv fallback available"
 
+    # CSV 兜底不是"新鲜数据"：CSV 是历史日期的快照，按当日归档会把旧价格记到今天。
+    # fresh 只在 live 抓取成功时为 True（fetch_with_fallback 的调用方据此决定是否归档）。
+    fresh = allow_live and not errors
     write_json_atomic(output_path, quote_payload(quotes))
-    return len(quotes), True, None
+    return len(quotes), fresh, None
 
 
 def build_status(output_dir: Path, stock_count: int, etf_count: int, errors: list[str],
