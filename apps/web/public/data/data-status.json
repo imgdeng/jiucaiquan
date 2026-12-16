@@ -1,9 +1,7 @@
 {
-  "generatedAt": "2026-12-16T10:53:16+08:00",
-  "lastSuccessAt": "2026-12-16T09:30:22+08:00",
-  "stockCount": 5525,
-  "etfCount": 1734,
-  "errors": [
-    "stock: live fetch failed: all stock sources failed: akshare.stock_zh_a_spot_em: Server disconnected | akshare.stock_zh_a_spot: source fetch exceeded 120s"
-  ]
+  "generatedAt": "2026-12-16T12:31:33+08:00",
+  "lastSuccessAt": "2026-12-16T12:31:33+08:00",
+  "stockCount": 5575,
+  "etfCount": 1741,
+  "errors": []
 }
