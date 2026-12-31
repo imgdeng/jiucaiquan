@@ -27,3 +27,4 @@
 | 2026-12-29 | stock 5575 | etf 1759 | OK | - |
 | 2026-12-30 | stock 5575 | etf 1760 | OK | - |
 | 2026-12-31 | stock 5577 | etf 1762 | OK | - |
+| 2027-01-01 | stock 5579 | etf 1764 | DEGRADED | stock: live fetch failed: all stock sources failed: akshare.stock_zh_a_spot_em: Server disconnected | akshare.stock_zh_a |
